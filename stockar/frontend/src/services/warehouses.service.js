@@ -8,4 +8,10 @@ export async function getAll(params) {
   return res.data.data;
 }
 
-export default { getAll };
+// Crea un depósito ({ nombre, codigo?, es_predeterminado? }) y devuelve el creado.
+export async function create(warehouse) {
+  const res = await axios.post(BASE_URL, warehouse);
+  return res.data.data;
+}
+
+export default { getAll, create };

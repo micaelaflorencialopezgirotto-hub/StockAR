@@ -3,7 +3,7 @@ import { create, update, getAll as getProducts } from '../services/products.serv
 import { getAll as getSuppliers } from '../services/suppliers.service.js';
 import { getAll as getBrands, create as createBrand } from '../services/brands.service.js';
 import { getAll as getCategories, create as createCategory } from '../services/categories.service.js';
-import { getAll as getWarehouses } from '../services/warehouses.service.js';
+import { getAll as getWarehouses, create as createWarehouse } from '../services/warehouses.service.js';
 import { getAll as getProductSuppliers } from '../services/productSuppliers.service.js';
 import { get as getSettings } from '../services/settings.service.js';
 import { resizeImage } from '../lib/image.js';
@@ -28,14 +28,15 @@ const ID_FIELDS = ['categoria_id', 'marca_id', 'deposito_id', 'proveedor_princip
 const ENUM_FIELDS = ['unidad_medida', 'estado_catalogo'];
 const NUMBER_FIELDS = ['unidades_por_paquete', 'stock_minimo', 'alicuota_iva', 'margen_pct', 'costo_neto', 'precio_venta'];
 const FIELDS = [...TEXT_FIELDS, ...ID_FIELDS, ...ENUM_FIELDS, ...NUMBER_FIELDS];
-// Valor de los selects de categoría, marca y unidad de medida que habilita escribir una nueva.
+// Valor de los selects de categoría, marca, unidad de medida y depósito que habilita escribir uno nuevo.
 const NEW_OPTION = '__nueva__';
 // Selects que aceptan "Otra…": de qué lista de opciones salen y cómo se crea la nueva.
 const CREATABLE = {
-  categoria_id: { optionsKey: 'categories', create: (nombre) => createCategory({ nombre }), noun: 'categoría' },
-  marca_id: { optionsKey: 'brands', create: (nombre) => createBrand({ nombre }), noun: 'marca' },
+  categoria_id: { optionsKey: 'categories', create: (nombre) => createCategory({ nombre }), nuevo: 'la nueva categoría' },
+  marca_id: { optionsKey: 'brands', create: (nombre) => createBrand({ nombre }), nuevo: 'la nueva marca' },
+  deposito_id: { optionsKey: 'warehouses', create: (nombre) => createWarehouse({ nombre }), nuevo: 'el nuevo depósito' },
 };
-const EMPTY_NEW_NAMES = { categoria_id: '', marca_id: '', unidad_medida: '' };
+const EMPTY_NEW_NAMES = { categoria_id: '', marca_id: '', unidad_medida: '', deposito_id: '' };
 const UNIDAD_MEDIDA_MAX = 20; // igual que el backend
 const sameText = (a, b) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
 const cleanName = (text) => text.trim().replace(/\s+/g, ' ');
@@ -232,9 +233,9 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
 
   // "Otra categoría/marca": si el nombre ya existe se reutiliza; si no, se crea antes de guardar el producto.
   async function resolveNewOption(field) {
-    const { optionsKey, create: createOption, noun } = CREATABLE[field];
+    const { optionsKey, create: createOption, nuevo } = CREATABLE[field];
     const nombre = cleanName(newNames[field]);
-    if (!nombre) throw new Error(`Escribí el nombre de la nueva ${noun}`);
+    if (!nombre) throw new Error(`Escribí el nombre de ${nuevo}`);
     const existing = options[optionsKey].find((o) => sameText(o.nombre, nombre));
     const item = existing ?? (await createOption(nombre));
     if (!existing) setOptions((o) => ({ ...o, [optionsKey]: [...o[optionsKey], item] }));
@@ -256,14 +257,14 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
   }
 
   // Campo de texto que aparece debajo del select al elegir "Otra…".
-  const newOptionInput = (field, inputName, { noun = CREATABLE[field]?.noun, maxLength = 60 } = {}) =>
+  const newOptionInput = (field, inputName, { nuevo = CREATABLE[field]?.nuevo, maxLength = 60 } = {}) =>
     values[field] === NEW_OPTION && (
       <input
         name={inputName}
-        aria-label={`Nombre de la nueva ${noun}`}
+        aria-label={`Nombre de ${nuevo}`}
         value={newNames[field]}
         onChange={(e) => setNewNames({ ...newNames, [field]: e.target.value })}
-        placeholder={`Escribí la nueva ${noun}`}
+        placeholder={`Escribí ${nuevo}`}
         required
         maxLength={maxLength}
         autoFocus
@@ -382,7 +383,7 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
               </select>
               <SelectIcon />
             </span>
-            {newOptionInput('unidad_medida', 'nueva_unidad', { noun: 'unidad de medida', maxLength: UNIDAD_MEDIDA_MAX })}
+            {newOptionInput('unidad_medida', 'nueva_unidad', { nuevo: 'la nueva unidad de medida', maxLength: UNIDAD_MEDIDA_MAX })}
           </label>
 
           <label className={fieldClass}>
@@ -418,9 +419,11 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
                 {options.warehouses.map((w) => (
                   <option key={w.id} value={w.id}>{w.nombre}{w.es_predeterminado ? ' (predeterminado)' : ''}</option>
                 ))}
+                <option value={NEW_OPTION}>+ Otro depósito…</option>
               </select>
               <SelectIcon />
             </span>
+            {newOptionInput('deposito_id', 'nuevo_deposito')}
           </label>
 
           <label className={`${fieldClass} md:col-span-2`}>
