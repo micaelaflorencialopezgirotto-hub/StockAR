@@ -8,4 +8,10 @@ export async function getAll(params) {
   return res.data.data;
 }
 
-export default { getAll };
+// Crea una marca ({ nombre }) y devuelve la creada.
+export async function create(brand) {
+  const res = await axios.post(BASE_URL, brand);
+  return res.data.data;
+}
+
+export default { getAll, create };

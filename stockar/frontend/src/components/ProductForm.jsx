@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { create, update } from '../services/products.service.js';
 import { getAll as getSuppliers } from '../services/suppliers.service.js';
-import { getAll as getBrands } from '../services/brands.service.js';
+import { getAll as getBrands, create as createBrand } from '../services/brands.service.js';
 import { getAll as getCategories, create as createCategory } from '../services/categories.service.js';
 import { getAll as getWarehouses } from '../services/warehouses.service.js';
 import { getAll as getProductSuppliers } from '../services/productSuppliers.service.js';
@@ -28,8 +28,14 @@ const ID_FIELDS = ['categoria_id', 'marca_id', 'deposito_id', 'proveedor_princip
 const ENUM_FIELDS = ['unidad_medida', 'estado_catalogo'];
 const NUMBER_FIELDS = ['unidades_por_paquete', 'stock_minimo', 'alicuota_iva', 'margen_pct', 'costo_neto', 'precio_venta'];
 const FIELDS = [...TEXT_FIELDS, ...ID_FIELDS, ...ENUM_FIELDS, ...NUMBER_FIELDS];
-// Valor del select de categoría que habilita escribir una categoría nueva.
-const NEW_CATEGORY = '__nueva__';
+// Valor de los selects de categoría y marca que habilita escribir una nueva.
+const NEW_OPTION = '__nueva__';
+// Selects que aceptan "Otra…": de qué lista de opciones salen y cómo se crea la nueva.
+const CREATABLE = {
+  categoria_id: { optionsKey: 'categories', create: (nombre) => createCategory({ nombre }), noun: 'categoría' },
+  marca_id: { optionsKey: 'brands', create: (nombre) => createBrand({ nombre }), noun: 'marca' },
+};
+const EMPTY_NEW_NAMES = { categoria_id: '', marca_id: '' };
 
 const EMPTY = { ...Object.fromEntries(FIELDS.map((f) => [f, ''])), unidad_medida: 'u', estado_catalogo: 'activo' };
 
@@ -89,7 +95,7 @@ function categoryLabel(category, byId) {
 export default function ProductForm({ product = null, onSaved, onCancel, suppliersRefreshTrigger }) {
   const [values, setValues] = useState(EMPTY);
   const [specRows, setSpecRows] = useState([]);
-  const [newCategory, setNewCategory] = useState(''); // nombre de la categoría escrita a mano
+  const [newNames, setNewNames] = useState(EMPTY_NEW_NAMES); // nombres escritos a mano en "Otra categoría/marca"
   const [options, setOptions] = useState({ suppliers: [], brands: [], categories: [], warehouses: [], settings: null });
   const [offers, setOffers] = useState([]); // ProductoProveedor de este producto (candidatos a proveedor principal)
   const [optionsError, setOptionsError] = useState(null);
@@ -119,7 +125,7 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
   useEffect(() => {
     setValues(product ? toFormValues(product) : newValues(options.settings, options.warehouses));
     setSpecRows(product ? toSpecRows(product.especificaciones) : []);
-    setNewCategory('');
+    setNewNames(EMPTY_NEW_NAMES);
     setError(null);
     setImageError(null);
     setImageKey((k) => k + 1);
@@ -185,15 +191,17 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
     setSubmitting(true);
     setError(null);
     try {
-      const payloadValues =
-        values.categoria_id === NEW_CATEGORY ? { ...values, categoria_id: await resolveNewCategory() } : values;
+      const payloadValues = { ...values };
+      for (const field of Object.keys(CREATABLE)) {
+        if (values[field] === NEW_OPTION) payloadValues[field] = await resolveNewOption(field);
+      }
       const saved = isEditing
         ? await update(product.id, toPayload(payloadValues, specRows, { omitNulls: false }))
         : await create(toPayload(payloadValues, specRows, { omitNulls: true }));
       if (!isEditing) {
         setValues(newValues(options.settings, options.warehouses));
         setSpecRows([]);
-        setNewCategory('');
+        setNewNames(EMPTY_NEW_NAMES);
         setImageKey((k) => k + 1);
       }
       onSaved?.(saved, { created: !isEditing });
@@ -208,17 +216,34 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
     }
   }
 
-  // "Otra categoría": si el nombre ya existe se reutiliza; si no, se crea la categoría antes de guardar el producto.
-  async function resolveNewCategory() {
-    const nombre = newCategory.trim().replace(/\s+/g, ' ');
-    if (!nombre) throw new Error('Escribí el nombre de la nueva categoría');
-    const existing = options.categories.find((c) => c.nombre.toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'));
-    const category = existing ?? (await createCategory({ nombre }));
-    if (!existing) setOptions((o) => ({ ...o, categories: [...o.categories, category] }));
-    setValues((v) => ({ ...v, categoria_id: category.id }));
-    setNewCategory('');
-    return category.id;
+  // "Otra categoría/marca": si el nombre ya existe se reutiliza; si no, se crea antes de guardar el producto.
+  async function resolveNewOption(field) {
+    const { optionsKey, create: createOption, noun } = CREATABLE[field];
+    const nombre = newNames[field].trim().replace(/\s+/g, ' ');
+    if (!nombre) throw new Error(`Escribí el nombre de la nueva ${noun}`);
+    const existing = options[optionsKey].find((o) => o.nombre.toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'));
+    const item = existing ?? (await createOption(nombre));
+    if (!existing) setOptions((o) => ({ ...o, [optionsKey]: [...o[optionsKey], item] }));
+    setValues((v) => ({ ...v, [field]: item.id }));
+    setNewNames((n) => ({ ...n, [field]: '' }));
+    return item.id;
   }
+
+  // Campo de texto que aparece debajo del select al elegir "Otra…".
+  const newOptionInput = (field, inputName) =>
+    values[field] === NEW_OPTION && (
+      <input
+        name={inputName}
+        aria-label={`Nombre de la nueva ${CREATABLE[field].noun}`}
+        value={newNames[field]}
+        onChange={(e) => setNewNames({ ...newNames, [field]: e.target.value })}
+        placeholder={`Escribí la nueva ${CREATABLE[field].noun}`}
+        required
+        maxLength={60}
+        autoFocus
+        className={inputClass}
+      />
+    );
 
   // Cálculos del modelo de datos (no se guardan).
   const suppliersById = Object.fromEntries(options.suppliers.map((s) => [s.id, s]));
@@ -275,23 +300,11 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
                 {options.categories.map((c) => (
                   <option key={c.id} value={c.id}>{categoryLabel(c, categoriesById)}</option>
                 ))}
-                <option value={NEW_CATEGORY}>+ Otra categoría…</option>
+                <option value={NEW_OPTION}>+ Otra categoría…</option>
               </select>
               <SelectIcon />
             </span>
-            {values.categoria_id === NEW_CATEGORY && (
-              <input
-                name="nueva_categoria"
-                aria-label="Nombre de la nueva categoría"
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                placeholder="Escribí la nueva categoría"
-                required
-                maxLength={60}
-                autoFocus
-                className={inputClass}
-              />
-            )}
+            {newOptionInput('categoria_id', 'nueva_categoria')}
           </label>
 
           <label className={fieldClass}>
@@ -302,9 +315,11 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
                 {options.brands.map((b) => (
                   <option key={b.id} value={b.id}>{b.nombre}</option>
                 ))}
+                <option value={NEW_OPTION}>+ Otra marca…</option>
               </select>
               <SelectIcon />
             </span>
+            {newOptionInput('marca_id', 'nueva_marca')}
           </label>
 
           <label className={`${fieldClass} md:col-span-2`}>
