@@ -1,3 +1,7 @@
+// Enums del modelo de datos (docs/modelo-datos.md, sección Producto).
+export const ESTADOS_CATALOGO = ['activo', 'en_revision', 'descontinuado'];
+export const UNIDADES_MEDIDA = ['u', 'par', 'caja', 'paquete', 'kg', 'm'];
+
 const PRODUCT_ATTRIBUTES = [
   'sku',
   'nombre',
@@ -102,6 +106,11 @@ export const productoModel = {
     return productos
       .filter((producto) => entries.every(([key, value]) => String(producto[key]) === String(value)))
       .map((producto) => ({ ...producto }));
+  },
+
+  async findOne(predicate) {
+    const producto = productos.find(predicate);
+    return producto ? { ...producto } : null;
   },
 
   async getById(id) {

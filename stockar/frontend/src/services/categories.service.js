@@ -8,4 +8,10 @@ export async function getAll(params) {
   return res.data.data;
 }
 
-export default { getAll };
+// Crea una categoría ({ nombre, categoria_padre_id? }) y devuelve la creada.
+export async function create(category) {
+  const res = await axios.post(BASE_URL, category);
+  return res.data.data;
+}
+
+export default { getAll, create };

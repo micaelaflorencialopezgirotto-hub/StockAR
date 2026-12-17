@@ -71,8 +71,26 @@ export const TONES = {
   idle: { dot: 'bg-idle', pill: 'border-outline-variant bg-idle-container text-on-idle-container', icon: 'bg-idle-container text-on-idle-container' },
 };
 
-// Estado de catálogo (producto o proveedor): activo / inactivo.
+// Estado de un proveedor o de una fila activa/inactiva: activo / inactivo.
 export const activeTone = (estado) => (estado === 'activo' || estado === true ? 'success' : 'idle');
+
+// Estado de catálogo de un producto: enum del modelo de datos.
+export const CATALOG_STATES = {
+  activo: { label: 'Activo', tone: 'success' },
+  en_revision: { label: 'En revisión', tone: 'warning' },
+  descontinuado: { label: 'Descontinuado', tone: 'idle' },
+};
+export const catalogState = (estado) => CATALOG_STATES[estado] ?? { label: estado ?? '—', tone: 'idle' };
+
+// Unidades de medida del modelo de datos.
+export const UNIDADES_MEDIDA = [
+  { value: 'u', label: 'Unidad (u)' },
+  { value: 'par', label: 'Par' },
+  { value: 'caja', label: 'Caja' },
+  { value: 'paquete', label: 'Paquete' },
+  { value: 'kg', label: 'Kilogramo (kg)' },
+  { value: 'm', label: 'Metro (m)' },
+];
 
 export function StatusPill({ tone = 'idle', children }) {
   const t = TONES[tone] ?? TONES.idle;

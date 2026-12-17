@@ -12,7 +12,7 @@ import SupplierOffersTable from '../components/SupplierOffersTable.jsx';
 import {
   STOCK_STATUS,
   StatusPill,
-  activeTone,
+  catalogState,
   card,
   codeBadge,
   errorClass,
@@ -120,7 +120,7 @@ export default function ProductDetailPage() {
         <div className="flex flex-col gap-space-sm">
           <div className="flex flex-wrap items-center gap-space-sm">
             <span className={codeBadge}>{p.sku}</span>
-            <StatusPill tone={activeTone(p.estado_catalogo)}>{p.estado_catalogo ?? '—'}</StatusPill>
+            <StatusPill tone={catalogState(p.estado_catalogo).tone}>{catalogState(p.estado_catalogo).label}</StatusPill>
             <StatusPill tone={status.tone}>{status.label}</StatusPill>
             {category && <span className="font-body-sm text-body-sm text-on-surface-variant">{category.nombre}</span>}
           </div>
@@ -176,7 +176,7 @@ export default function ProductDetailPage() {
         {offers.length === 0 ? (
           <p className={`${card} p-space-lg text-center ${mutedText}`}>Ningún proveedor tiene este producto en su lista.</p>
         ) : (
-          <SupplierOffersTable offers={offers} suppliersById={suppliersById} />
+          <SupplierOffersTable offers={offers} suppliersById={suppliersById} principalId={p.proveedor_principal_id} />
         )}
       </section>
 

@@ -12,7 +12,8 @@ function bestPrices(offers) {
 
 // offers: filas de /api/product-suppliers de un mismo producto.
 // "Disponibilidad" es el stock que informa el proveedor (stock_proveedor), no el del depósito propio.
-export default function SupplierOffersTable({ offers, suppliersById }) {
+// principalId: ProductoProveedor elegido como proveedor principal del producto (se marca en la tabla).
+export default function SupplierOffersTable({ offers, suppliersById, principalId = null }) {
   const best = bestPrices(offers);
   const sorted = [...offers].sort((a, b) => Number(b.activo) - Number(a.activo) || (a.precio_lista ?? Infinity) - (b.precio_lista ?? Infinity));
 
@@ -39,7 +40,10 @@ export default function SupplierOffersTable({ offers, suppliersById }) {
               <tr key={o.id} className={`border-b border-surface-container-high last:border-b-0 hover:bg-surface-container-low ${o.activo ? '' : 'opacity-60'}`}>
                 <td className={td}>
                   <span className="flex flex-col">
-                    <span className="font-medium text-on-surface">{supplier?.razon_social ?? o.proveedor_id}</span>
+                    <span className="flex flex-wrap items-center gap-1.5 font-medium text-on-surface">
+                      {supplier?.razon_social ?? o.proveedor_id}
+                      {o.id === principalId && <StatusPill tone="info">Principal</StatusPill>}
+                    </span>
                     {supplier?.plazo_entrega_hs != null && (
                       <span className="font-body-sm text-body-sm text-outline">Entrega {supplier.plazo_entrega_hs} hs</span>
                     )}

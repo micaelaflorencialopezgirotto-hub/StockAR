@@ -10,15 +10,17 @@ import {
   STOCK_STATUS,
   StatusPill,
   SuccessBadge,
-  activeTone,
   stockStatus,
+  catalogState,
   useFlash,
 } from './ui.jsx';
 
 // Pestañas de estado: filtran en el front sobre la lista completa.
+// Estados del catálogo del modelo de datos: activo, en_revision, descontinuado.
 const TABS = [
-  { value: 'activo', label: 'Activos' },
-  { value: 'inactivo', label: 'Inactivos' },
+  { value: 'activo', label: 'Activos', empty: 'No hay productos activos.' },
+  { value: 'en_revision', label: 'En revisión', empty: 'No hay productos en revisión.' },
+  { value: 'descontinuado', label: 'Descontinuados', empty: 'No hay productos descontinuados.' },
   { value: 'todos', label: 'Todos' },
 ];
 
@@ -85,15 +87,15 @@ export default function ProductList({ refreshTrigger, onEdit, onDeleted, onCreat
     }
   }
 
-  // Activa o desactiva el producto en el catálogo (campo estado_catalogo de la API).
+  // Descontinúa un producto activo, o vuelve a activar uno en revisión o descontinuado (campo estado_catalogo).
   async function handleToggle(product) {
     const activating = product.estado_catalogo !== 'activo';
-    const verb = activating ? 'Activar' : 'Desactivar';
+    const verb = activating ? 'Activar' : 'Descontinuar';
     const ok = await confirm({
       title: `¿${verb} el producto?`,
       message: activating
-        ? `"${product.nombre}" vuelve a estar activo en el catálogo.`
-        : `"${product.nombre}" deja de estar activo en el catálogo. Podés volver a activarlo cuando quieras.`,
+        ? `"${product.nombre}" pasa a estar activo en el catálogo.`
+        : `"${product.nombre}" queda descontinuado: sale del catálogo activo, pero conserva su historial. Podés volver a activarlo cuando quieras.`,
       confirmLabel: verb,
       tone: activating ? 'default' : 'warning',
       icon: activating ? 'toggle_on' : 'toggle_off',
@@ -102,9 +104,9 @@ export default function ProductList({ refreshTrigger, onEdit, onDeleted, onCreat
     setTogglingId(product.id);
     setDeleteError(null);
     try {
-      const saved = await update(product.id, { estado_catalogo: activating ? 'activo' : 'inactivo' });
+      const saved = await update(product.id, { estado_catalogo: activating ? 'activo' : 'descontinuado' });
       setProducts((list) => list.map((p) => (p.id === saved.id ? saved : p)));
-      showSuccess(`"${saved.nombre}" ${activating ? 'activado' : 'desactivado'}`);
+      showSuccess(`"${saved.nombre}" ${activating ? 'activado' : 'descontinuado'}`);
     } catch (err) {
       setDeleteError(err.response?.data?.data?.message || `No se pudo ${verb.toLowerCase()} el producto`);
     } finally {
@@ -112,15 +114,10 @@ export default function ProductList({ refreshTrigger, onEdit, onDeleted, onCreat
     }
   }
 
-  const counts = {
-    activo: products.filter((p) => p.estado_catalogo === 'activo').length,
-    inactivo: products.filter((p) => p.estado_catalogo !== 'activo').length,
-    todos: products.length,
-  };
-  const visible =
-    tab === 'todos'
-      ? products
-      : products.filter((p) => (tab === 'activo' ? p.estado_catalogo === 'activo' : p.estado_catalogo !== 'activo'));
+  const counts = Object.fromEntries(
+    TABS.map((t) => [t.value, t.value === 'todos' ? products.length : products.filter((p) => p.estado_catalogo === t.value).length])
+  );
+  const visible = tab === 'todos' ? products : products.filter((p) => p.estado_catalogo === tab);
 
   // El filtro queda visible mientras carga, si hay error o si no hay resultados.
   const filterBar = (
@@ -162,7 +159,7 @@ export default function ProductList({ refreshTrigger, onEdit, onDeleted, onCreat
       />
     );
   } else if (visible.length === 0) {
-    content = <EmptyState icon="filter_list" message={tab === 'activo' ? 'No hay productos activos.' : 'No hay productos inactivos.'} />;
+    content = <EmptyState icon="filter_list" message={TABS.find((t) => t.value === tab)?.empty} />;
   }
 
   if (content) {
@@ -196,7 +193,7 @@ export default function ProductList({ refreshTrigger, onEdit, onDeleted, onCreat
                   {stockStatus(p) !== 'normal' && (
                     <StatusPill tone={STOCK_STATUS[stockStatus(p)].tone}>{STOCK_STATUS[stockStatus(p)].label}</StatusPill>
                   )}
-                  <StatusPill tone={activeTone(p.estado_catalogo)}>{p.estado_catalogo ?? '—'}</StatusPill>
+                  <StatusPill tone={catalogState(p.estado_catalogo).tone}>{catalogState(p.estado_catalogo).label}</StatusPill>
                 </span>
               </div>
 
@@ -279,7 +276,7 @@ export default function ProductList({ refreshTrigger, onEdit, onDeleted, onCreat
                   className="inline-flex items-center gap-1 rounded border border-outline-variant bg-surface-container-lowest px-3 py-1.5 font-body-sm text-body-sm font-medium text-on-surface hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary"
                 >
                   <span className="material-symbols-outlined text-[16px]">{p.estado_catalogo === 'activo' ? 'toggle_off' : 'toggle_on'}</span>
-                  {togglingId === p.id ? 'Guardando…' : p.estado_catalogo === 'activo' ? 'Desactivar' : 'Activar'}
+                  {togglingId === p.id ? 'Guardando…' : p.estado_catalogo === 'activo' ? 'Descontinuar' : 'Activar'}
                 </button>
                 <button
                   type="button"
