@@ -1,6 +1,8 @@
 // Enums del modelo de datos (docs/modelo-datos.md, sección Producto).
 export const ESTADOS_CATALOGO = ['activo', 'en_revision', 'descontinuado'];
+// Unidades de medida sugeridas: el producto acepta también otras escritas a mano (texto libre).
 export const UNIDADES_MEDIDA = ['u', 'par', 'caja', 'paquete', 'kg', 'm'];
+export const UNIDAD_MEDIDA_MAX = 20;
 
 const PRODUCT_ATTRIBUTES = [
   'sku',

@@ -1,4 +1,4 @@
-import productoModel, { ESTADOS_CATALOGO, UNIDADES_MEDIDA } from '../models/producto.model.js';
+import productoModel, { ESTADOS_CATALOGO, UNIDAD_MEDIDA_MAX } from '../models/producto.model.js';
 import movimientoModel from '../models/movimiento.model.js';
 import productoProveedorModel from '../models/productoProveedor.model.js';
 import ordenCompraItemModel from '../models/ordenCompraItem.model.js';
@@ -25,6 +25,13 @@ async function validate(producto, current) {
   if (producto.unidades_por_paquete != null && !Number.isInteger(producto.unidades_por_paquete)) {
     return 'El campo unidades_por_paquete debe ser un número entero';
   }
+  // Unidad de medida: texto libre (las de UNIDADES_MEDIDA son solo sugerencias).
+  if (producto.unidad_medida != null) {
+    const unidad = producto.unidad_medida;
+    if (typeof unidad !== 'string' || unidad.trim() === '' || unidad.trim().length > UNIDAD_MEDIDA_MAX) {
+      return `El campo unidad_medida debe ser un texto de 1 a ${UNIDAD_MEDIDA_MAX} caracteres`;
+    }
+  }
   if (producto.especificaciones != null && (typeof producto.especificaciones !== 'object' || Array.isArray(producto.especificaciones))) {
     return 'El campo especificaciones debe ser un objeto { clave: valor }';
   }
@@ -43,7 +50,7 @@ async function validate(producto, current) {
 const base = createController(productoModel, {
   notFoundMessage: 'Producto no encontrado',
   required: ['sku', 'nombre'],
-  enums: { estado_catalogo: ESTADOS_CATALOGO, unidad_medida: UNIDADES_MEDIDA },
+  enums: { estado_catalogo: ESTADOS_CATALOGO },
   references: { categoria_id: categoriaModel, marca_id: marcaModel, deposito_id: depositoModel },
   unique: [['sku']],
   validate,

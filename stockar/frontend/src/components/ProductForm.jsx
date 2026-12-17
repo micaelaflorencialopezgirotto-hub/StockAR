@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { create, update } from '../services/products.service.js';
+import { create, update, getAll as getProducts } from '../services/products.service.js';
 import { getAll as getSuppliers } from '../services/suppliers.service.js';
 import { getAll as getBrands, create as createBrand } from '../services/brands.service.js';
 import { getAll as getCategories, create as createCategory } from '../services/categories.service.js';
@@ -28,14 +28,27 @@ const ID_FIELDS = ['categoria_id', 'marca_id', 'deposito_id', 'proveedor_princip
 const ENUM_FIELDS = ['unidad_medida', 'estado_catalogo'];
 const NUMBER_FIELDS = ['unidades_por_paquete', 'stock_minimo', 'alicuota_iva', 'margen_pct', 'costo_neto', 'precio_venta'];
 const FIELDS = [...TEXT_FIELDS, ...ID_FIELDS, ...ENUM_FIELDS, ...NUMBER_FIELDS];
-// Valor de los selects de categoría y marca que habilita escribir una nueva.
+// Valor de los selects de categoría, marca y unidad de medida que habilita escribir una nueva.
 const NEW_OPTION = '__nueva__';
 // Selects que aceptan "Otra…": de qué lista de opciones salen y cómo se crea la nueva.
 const CREATABLE = {
   categoria_id: { optionsKey: 'categories', create: (nombre) => createCategory({ nombre }), noun: 'categoría' },
   marca_id: { optionsKey: 'brands', create: (nombre) => createBrand({ nombre }), noun: 'marca' },
 };
-const EMPTY_NEW_NAMES = { categoria_id: '', marca_id: '' };
+const EMPTY_NEW_NAMES = { categoria_id: '', marca_id: '', unidad_medida: '' };
+const UNIDAD_MEDIDA_MAX = 20; // igual que el backend
+const sameText = (a, b) => a.toLocaleLowerCase('es') === b.toLocaleLowerCase('es');
+const cleanName = (text) => text.trim().replace(/\s+/g, ' ');
+
+// Unidades sugeridas + las escritas a mano que ya usan otros productos (sin repetir).
+function unitOptions(products) {
+  const units = [...UNIDADES_MEDIDA];
+  for (const p of products) {
+    const u = p.unidad_medida;
+    if (u && !units.some((o) => sameText(o.value, u))) units.push({ value: u, label: u });
+  }
+  return units;
+}
 
 const EMPTY = { ...Object.fromEntries(FIELDS.map((f) => [f, ''])), unidad_medida: 'u', estado_catalogo: 'activo' };
 
@@ -95,8 +108,8 @@ function categoryLabel(category, byId) {
 export default function ProductForm({ product = null, onSaved, onCancel, suppliersRefreshTrigger }) {
   const [values, setValues] = useState(EMPTY);
   const [specRows, setSpecRows] = useState([]);
-  const [newNames, setNewNames] = useState(EMPTY_NEW_NAMES); // nombres escritos a mano en "Otra categoría/marca"
-  const [options, setOptions] = useState({ suppliers: [], brands: [], categories: [], warehouses: [], settings: null });
+  const [newNames, setNewNames] = useState(EMPTY_NEW_NAMES); // nombres escritos a mano en "Otra categoría/marca/unidad"
+  const [options, setOptions] = useState({ suppliers: [], brands: [], categories: [], warehouses: [], settings: null, units: UNIDADES_MEDIDA });
   const [offers, setOffers] = useState([]); // ProductoProveedor de este producto (candidatos a proveedor principal)
   const [optionsError, setOptionsError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -109,9 +122,9 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
   useEffect(() => {
     let cancelled = false;
     setOptionsError(null);
-    Promise.all([getSuppliers(), getBrands(), getCategories(), getWarehouses(), getSettings()])
-      .then(([suppliers, brands, categories, warehouses, settings]) => {
-        if (!cancelled) setOptions({ suppliers, brands, categories, warehouses, settings });
+    Promise.all([getSuppliers(), getBrands(), getCategories(), getWarehouses(), getSettings(), getProducts()])
+      .then(([suppliers, brands, categories, warehouses, settings, products]) => {
+        if (!cancelled) setOptions({ suppliers, brands, categories, warehouses, settings, units: unitOptions(products) });
       })
       .catch((err) => {
         if (!cancelled) setOptionsError(err.response?.data?.data?.message || 'No se pudieron cargar las opciones del formulario');
@@ -195,6 +208,7 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
       for (const field of Object.keys(CREATABLE)) {
         if (values[field] === NEW_OPTION) payloadValues[field] = await resolveNewOption(field);
       }
+      if (values.unidad_medida === NEW_OPTION) payloadValues.unidad_medida = resolveNewUnit();
       const saved = isEditing
         ? await update(product.id, toPayload(payloadValues, specRows, { omitNulls: false }))
         : await create(toPayload(payloadValues, specRows, { omitNulls: true }));
@@ -219,9 +233,9 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
   // "Otra categoría/marca": si el nombre ya existe se reutiliza; si no, se crea antes de guardar el producto.
   async function resolveNewOption(field) {
     const { optionsKey, create: createOption, noun } = CREATABLE[field];
-    const nombre = newNames[field].trim().replace(/\s+/g, ' ');
+    const nombre = cleanName(newNames[field]);
     if (!nombre) throw new Error(`Escribí el nombre de la nueva ${noun}`);
-    const existing = options[optionsKey].find((o) => o.nombre.toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es'));
+    const existing = options[optionsKey].find((o) => sameText(o.nombre, nombre));
     const item = existing ?? (await createOption(nombre));
     if (!existing) setOptions((o) => ({ ...o, [optionsKey]: [...o[optionsKey], item] }));
     setValues((v) => ({ ...v, [field]: item.id }));
@@ -229,17 +243,29 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
     return item.id;
   }
 
+  // "Otra unidad": no es una tabla, se guarda el texto en el producto. Si coincide con una existente se usa esa.
+  function resolveNewUnit() {
+    const unidad = cleanName(newNames.unidad_medida);
+    if (!unidad) throw new Error('Escribí la nueva unidad de medida');
+    const existing = options.units.find((u) => sameText(u.value, unidad) || sameText(u.label, unidad));
+    const value = existing?.value ?? unidad;
+    if (!existing) setOptions((o) => ({ ...o, units: [...o.units, { value, label: value }] }));
+    setValues((v) => ({ ...v, unidad_medida: value }));
+    setNewNames((n) => ({ ...n, unidad_medida: '' }));
+    return value;
+  }
+
   // Campo de texto que aparece debajo del select al elegir "Otra…".
-  const newOptionInput = (field, inputName) =>
+  const newOptionInput = (field, inputName, { noun = CREATABLE[field]?.noun, maxLength = 60 } = {}) =>
     values[field] === NEW_OPTION && (
       <input
         name={inputName}
-        aria-label={`Nombre de la nueva ${CREATABLE[field].noun}`}
+        aria-label={`Nombre de la nueva ${noun}`}
         value={newNames[field]}
         onChange={(e) => setNewNames({ ...newNames, [field]: e.target.value })}
-        placeholder={`Escribí la nueva ${CREATABLE[field].noun}`}
+        placeholder={`Escribí la nueva ${noun}`}
         required
-        maxLength={60}
+        maxLength={maxLength}
         autoFocus
         className={inputClass}
       />
@@ -346,12 +372,17 @@ export default function ProductForm({ product = null, onSaved, onCancel, supplie
             <span className={labelClass}>Unidad de medida</span>
             <span className="relative">
               <select name="unidad_medida" value={values.unidad_medida} onChange={handleChange} className={selectClass}>
-                {UNIDADES_MEDIDA.map((u) => (
+                {options.units.map((u) => (
                   <option key={u.value} value={u.value}>{u.label}</option>
                 ))}
+                {values.unidad_medida && values.unidad_medida !== NEW_OPTION && !options.units.some((u) => u.value === values.unidad_medida) && (
+                  <option value={values.unidad_medida}>{values.unidad_medida}</option>
+                )}
+                <option value={NEW_OPTION}>+ Otra unidad…</option>
               </select>
               <SelectIcon />
             </span>
+            {newOptionInput('unidad_medida', 'nueva_unidad', { noun: 'unidad de medida', maxLength: UNIDAD_MEDIDA_MAX })}
           </label>
 
           <label className={fieldClass}>
