@@ -1,8 +1,8 @@
 # Acceder a StockAR en http://stockar
 
-En desarrollo, StockAR se abre en `http://stockar/` en lugar de `http://localhost:5173`.
+En desarrollo, StockAR tiene **una sola dirección: `http://stockar/`**. Incluye la API (`/api`), el acceso directo a cada pantalla y la recarga automática (HMR). `npm run dev` la muestra al arrancar.
 
-> **Con la redirección activa, el puerto 5173 no responde directo**: `http://localhost:5173` y `http://stockar:5173` se quedan colgados (efecto de la regla de pf sobre su puerto destino). Usá `http://stockar/`, que incluye la recarga automática (HMR). Para volver a `localhost:5173`, corré `sh scripts/dominio-local.sh desactivar`.
+> No uses `http://localhost:5173` ni `http://stockar:5173`: con la redirección activa, el puerto de Vite no responde directo (efecto de la regla de pf sobre su puerto destino).
 
 ## Cómo funciona
 
@@ -16,7 +16,7 @@ navegador → http://stockar/                (hosts: stockar = 127.0.0.1)
 
 macOS no deja abrir el puerto 80 sin permisos de administrador. Por eso Vite sigue en 5173 y el firewall de macOS (pf) redirige el 80 hacia ese puerto.
 
-## Configuración (una vez, y la redirección después de cada reinicio)
+## Configuración (una sola vez)
 
 Desde la carpeta `stockar/`, en una terminal:
 
@@ -24,7 +24,7 @@ Desde la carpeta `stockar/`, en una terminal:
 sh scripts/dominio-local.sh activar
 ```
 
-Pide la contraseña de administrador y hace dos cambios:
+Pide la contraseña de administrador y hace tres cambios:
 
 1. **Archivo hosts** (`/etc/hosts`): agrega la línea
 
@@ -34,12 +34,9 @@ Pide la contraseña de administrador y hace dos cambios:
 
    y limpia la caché de DNS.
 2. **pf**: carga la regla `rdr pass on lo0 inet proto tcp from any to 127.0.0.1 port 80 -> 127.0.0.1 port 5173` en un anchor propio (`com.apple/stockar`), sin tocar `/etc/pf.conf`.
+3. **launchd**: instala `/Library/LaunchDaemons/com.stockar.pf.plist`, que vuelve a cargar esa regla en cada arranque de la Mac (10 segundos después de que macOS carga su propio firewall). Así `http://stockar/` sigue andando después de reiniciar, sin volver a correr nada. Para ver qué instala, sin instalar nada: `sh scripts/dominio-local.sh plist`.
 
-La línea de hosts queda guardada. La regla de pf se pierde al reiniciar la Mac: volvé a correr `activar`.
-
-Para deshacer todo: `sh scripts/dominio-local.sh desactivar`. Para ver cómo quedó: `sh scripts/dominio-local.sh estado`.
-
-Si preferís no usar pf (o lo desactivaste), con solo la línea de hosts podés entrar en `http://stockar:5173/`, y `http://localhost:5173` vuelve a andar.
+Para ver cómo quedó: `sh scripts/dominio-local.sh estado`. Para deshacer todo (hosts, pf y launchd): `sh scripts/dominio-local.sh desactivar`; después de eso, StockAR vuelve a `http://localhost:5173`.
 
 ## Arrancar StockAR
 
@@ -65,7 +62,7 @@ Abrí **`http://stockar/`**, escribiendo `http://` y la barra final: si escribí
 | `backend/.env` | `PORT` | Puerto del backend | `3000` |
 | | `CORS_ORIGINS` | Orígenes que pueden llamar a la API directo | `http://stockar,http://stockar:5173,http://localhost:5173` |
 
-Para cambiar algo solo en tu máquina, creá `frontend/.env.local`: no se versiona y pisa a `.env.development`. Si cambiás `STOCKAR_PORT`, corré el script con el mismo puerto: `STOCKAR_PORT=5174 sh scripts/dominio-local.sh activar`.
+Para cambiar algo solo en tu máquina, creá `frontend/.env.local`: no se versiona y pisa a `.env.development`. Si cambiás `STOCKAR_PORT`, volvé a correr el script con el mismo puerto (`STOCKAR_PORT=5174 sh scripts/dominio-local.sh activar`) para que la redirección y el servicio de arranque apunten al puerto nuevo.
 
 ## Producción
 

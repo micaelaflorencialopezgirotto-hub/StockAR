@@ -2,6 +2,15 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+// Al arrancar, muestra la dirección única de StockAR en lugar de 127.0.0.1:<puerto>
+// (con la redirección de pf activa, el puerto de Vite no se usa directo).
+function printStockarUrl(url) {
+  const patch = (server) => {
+    server.printUrls = () => server.config.logger.info(`  ➜  StockAR: ${url}`);
+  };
+  return { name: 'stockar-url', configureServer: patch, configurePreviewServer: patch };
+}
+
 // Las URLs y el puerto salen de .env.development / .env.production (y .env.local para overrides).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -26,7 +35,7 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), printStockarUrl(`http://${host}/`)],
     server,
     preview: server,
   };
