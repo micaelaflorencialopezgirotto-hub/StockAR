@@ -3,6 +3,7 @@ import { createModel } from './crud.model.js';
 export const ESTADOS_ORDEN = ['borrador', 'enviada', 'recibida_parcial', 'recibida', 'cancelada'];
 
 export const ordenCompraModel = createModel({
+  table: 'ordenes_compra',
   attributes: ['numero', 'proveedor_id', 'estado', 'fecha_entrega_estimada', 'creada_por'],
   defaults: { estado: 'borrador', fecha_entrega_estimada: null },
   seed: [

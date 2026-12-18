@@ -1,6 +1,7 @@
 import { createModel } from './crud.model.js';
 
 export const depositoModel = createModel({
+  table: 'depositos',
   attributes: ['nombre', 'codigo', 'es_predeterminado'],
   defaults: { codigo: null, es_predeterminado: false },
   seed: [

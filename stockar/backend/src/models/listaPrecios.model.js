@@ -4,6 +4,7 @@ export const FORMATOS_LISTA = ['xlsx', 'csv'];
 export const ESTADOS_LISTA = ['pendiente_revision', 'aplicada', 'descartada'];
 
 export const listaPreciosModel = createModel({
+  table: 'listas_precios',
   attributes: [
     'proveedor_id',
     'archivo_nombre',

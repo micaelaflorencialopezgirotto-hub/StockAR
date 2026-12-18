@@ -1,6 +1,7 @@
 import { createModel } from './crud.model.js';
 
 export const categoriaModel = createModel({
+  table: 'categorias',
   attributes: ['nombre', 'categoria_padre_id'],
   defaults: { categoria_padre_id: null },
   seed: [

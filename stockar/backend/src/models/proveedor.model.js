@@ -4,6 +4,7 @@ export const MONEDAS = ['ARS', 'USD'];
 export const ESTADOS_PROVEEDOR = ['activo', 'inactivo'];
 
 export const proveedorModel = createModel({
+  table: 'proveedores',
   attributes: [
     'razon_social',
     'cuit',

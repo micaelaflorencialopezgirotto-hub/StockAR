@@ -1,6 +1,7 @@
 import { createModel } from './crud.model.js';
 
 export const productoProveedorModel = createModel({
+  table: 'productos_proveedores',
   attributes: [
     'producto_id',
     'proveedor_id',

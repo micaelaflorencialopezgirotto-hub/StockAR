@@ -3,6 +3,7 @@ import { createModel } from './crud.model.js';
 export const ROLES = ['dueña', 'jefe_deposito', 'vendedor'];
 
 export const usuarioModel = createModel({
+  table: 'usuarios',
   attributes: ['nombre', 'email', 'rol', 'avatar', 'activo'],
   defaults: { rol: 'vendedor', avatar: null, activo: true },
   seed: [

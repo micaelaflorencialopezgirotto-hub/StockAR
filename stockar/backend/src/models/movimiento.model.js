@@ -13,6 +13,7 @@ export const TIPOS_MOVIMIENTO = [
 
 // Kárdex inmutable: solo se crean movimientos, nunca se editan ni se borran.
 export const movimientoModel = createModel({
+  table: 'movimientos',
   attributes: [
     'producto_id',
     'deposito_id',

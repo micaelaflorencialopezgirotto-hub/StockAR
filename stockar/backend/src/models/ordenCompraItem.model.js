@@ -1,6 +1,7 @@
 import { createModel } from './crud.model.js';
 
 export const ordenCompraItemModel = createModel({
+  table: 'ordenes_compra_items',
   attributes: ['orden_compra_id', 'producto_id', 'cantidad', 'precio_unitario'],
   seed: [
     {

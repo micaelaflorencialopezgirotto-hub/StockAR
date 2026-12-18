@@ -1,6 +1,7 @@
 import { createModel } from './crud.model.js';
 
 export const marcaModel = createModel({
+  table: 'marcas',
   attributes: ['nombre'],
   seed: [
     {

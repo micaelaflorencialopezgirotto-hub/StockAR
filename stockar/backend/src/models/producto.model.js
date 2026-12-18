@@ -1,3 +1,5 @@
+import { createModel } from './crud.model.js';
+
 // Enums del modelo de datos (docs/modelo-datos.md, sección Producto).
 export const ESTADOS_CATALOGO = ['activo', 'en_revision', 'descontinuado'];
 // Unidades de medida sugeridas: el producto acepta también otras escritas a mano (texto libre).
@@ -30,7 +32,7 @@ const PRODUCT_ATTRIBUTES = [
   'precio_venta_actualizado_en',
 ];
 
-let productos = [
+const SEED = [
   {
     id: 'producto-01',
     sku: 'TOR-HEX-010',
@@ -89,68 +91,10 @@ let productos = [
   },
 ];
 
-function pickAttributes(source) {
-  return PRODUCT_ATTRIBUTES.reduce((result, attribute) => {
-    if (Object.prototype.hasOwnProperty.call(source, attribute)) {
-      result[attribute] = source[attribute];
-    }
-    return result;
-  }, {});
-}
-
-export const productoModel = {
-  // filters: { atributo: valor } — por ejemplo los query params (?estado_catalogo=activo).
-  // Mismo criterio que crud.model.js: se ignoran las claves que no son atributos del producto.
-  async getAll(filters = {}) {
-    const entries = Object.entries(filters).filter(
-      ([key]) => key === 'id' || PRODUCT_ATTRIBUTES.includes(key),
-    );
-    return productos
-      .filter((producto) => entries.every(([key, value]) => String(producto[key]) === String(value)))
-      .map((producto) => ({ ...producto }));
-  },
-
-  async findOne(predicate) {
-    const producto = productos.find(predicate);
-    return producto ? { ...producto } : null;
-  },
-
-  async getById(id) {
-    const producto = productos.find((item) => item.id === id);
-    return producto ? { ...producto } : null;
-  },
-
-  async create(data) {
-    const now = new Date().toISOString();
-    const nuevo = {
-      id: crypto.randomUUID(),
-      ...pickAttributes(data),
-      creado_en: now,
-      actualizado_en: now,
-    };
-    productos.push(nuevo);
-    return { ...nuevo };
-  },
-
-  async update(id, data) {
-    const index = productos.findIndex((item) => item.id === id);
-    if (index === -1) return null;
-
-    const actualizado = {
-      ...productos[index],
-      ...pickAttributes(data),
-      actualizado_en: new Date().toISOString(),
-    };
-    productos[index] = actualizado;
-    return { ...actualizado };
-  },
-
-  async remove(id) {
-    const index = productos.findIndex((item) => item.id === id);
-    if (index === -1) return null;
-    const [eliminado] = productos.splice(index, 1);
-    return { ...eliminado };
-  },
-};
+export const productoModel = createModel({
+  table: 'productos',
+  attributes: PRODUCT_ATTRIBUTES,
+  seed: SEED,
+});
 
 export default productoModel;

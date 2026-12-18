@@ -3,6 +3,7 @@ import { createModel } from './crud.model.js';
 export const TIPOS_CAMBIO = ['sin_cambio', 'precio', 'nuevo', 'error'];
 
 export const listaPreciosItemModel = createModel({
+  table: 'listas_precios_items',
   attributes: [
     'lista_precios_id',
     'nro_fila',
